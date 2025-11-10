@@ -1,0 +1,198 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  sales
+  developer
+}
+
+enum ProjectType {
+  AI_SYSTEM
+  WEBSITE
+  MOBILE_APP
+  CRM
+  DATA_MANAGEMENT
+  OTHER
+}
+
+enum ProjectStatus {
+  reaching_out
+  discussion
+  contract_pending
+  contract_signed
+  in_progress
+  demo
+  closed
+  cancelled
+}
+
+enum PaymentStatus {
+  pending
+  partial
+  paid
+}
+
+enum Priority {
+  low
+  medium
+  high
+  critical
+}
+
+enum RequirementStatus {
+  pending
+  approved
+  in_progress
+  completed
+}
+
+enum ActivityType {
+  status_change
+  payment_update
+  note
+  demo
+  meeting
+  requirement_added
+  file_uploaded
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(sales)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clientsCreated      Client[]
+  projectsSales       Project[]           @relation("SalesPerson")
+  projectsDeveloper   Project[]           @relation("AssignedDevelopers")
+  requirementsCreated Requirement[]
+  activities          ProjectActivity[]
+  paymentsRecorded    Payment[]
+  demosRecorded       Demo[]
+
+  @@map("users")
+}
+
+model Client {
+  id             String   @id @default(uuid())
+  companyName    String
+  contactPerson  String
+  email          String
+  phone          String?
+  industry       String?
+  notes          String?  @db.Text
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  createdBy User      @relation(fields: [createdById], references: [id])
+  projects  Project[]
+
+  @@map("clients")
+}
+
+model Project {
+  id                      String        @id @default(uuid())
+  clientId                String
+  projectName             String
+  projectType             ProjectType
+  description             String?       @db.Text
+  status                  ProjectStatus @default(reaching_out)
+  estimatedValue          Decimal?      @db.Decimal(10, 2)
+  actualValue             Decimal?      @db.Decimal(10, 2)
+  paymentStatus           PaymentStatus @default(pending)
+  paymentAmountPaid       Decimal       @default(0) @db.Decimal(10, 2)
+  salesPersonId           String
+  contractDate            DateTime?
+  startDate               DateTime?
+  estimatedCompletionDate DateTime?
+  actualCompletionDate    DateTime?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  client              Client            @relation(fields: [clientId], references: [id])
+  salesPerson         User              @relation("SalesPerson", fields: [salesPersonId], references: [id])
+  assignedDevelopers  User[]            @relation("AssignedDevelopers")
+  requirements        Requirement[]
+  activities          ProjectActivity[]
+  payments            Payment[]
+  demos               Demo[]
+
+  @@map("projects")
+}
+
+model Requirement {
+  id          String            @id @default(uuid())
+  projectId   String
+  description String            @db.Text
+  priority    Priority          @default(medium)
+  status      RequirementStatus @default(pending)
+  createdById String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@map("requirements")
+}
+
+model ProjectActivity {
+  id           String       @id @default(uuid())
+  projectId    String
+  userId       String
+  activityType ActivityType
+  description  String       @db.Text
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("project_activities")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  projectId     String
+  amount        Decimal  @db.Decimal(10, 2)
+  paymentDate   DateTime
+  paymentMethod String?
+  notes         String?  @db.Text
+  recordedById  String
+  createdAt     DateTime @default(now())
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  recordedBy User    @relation(fields: [recordedById], references: [id])
+
+  @@map("payments")
+}
+
+model Demo {
+  id          String   @id @default(uuid())
+  projectId   String
+  demoDate    DateTime
+  demoNotes   String?  @db.Text
+  feedback    String?  @db.Text
+  attendees   String[] @default([])
+  conductedBy String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  conductor User    @relation(fields: [conductedBy], references: [id])
+
+  @@map("demos")
+}
